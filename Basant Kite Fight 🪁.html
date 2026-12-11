@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Basant Kite Fight 🪁</title>
+<meta name="claude:search" content="Basant Kite Fight: an English-language Pakistani kite-flying arcade game. Fly your patang over Lahore, Karachi and Islamabad, cross strings in a pecha, tap Pull to cut rival kites and shout Bo Kata! Colourful gudda and pari kites, different dor types, emoji and aura effects.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--fg:#fff;--gl:rgba(10,14,30,.55);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Sans Devanagari",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body{position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;font-weight:700;font-size:15px}
+.chip{background:var(--gl);backdrop-filter:blur(6px);padding:6px 11px;border-radius:20px;white-space:nowrap}
+#loc{pointer-events:auto;border:0;color:var(--fg);font:inherit;cursor:pointer}
+#pull{position:absolute;right:18px;bottom:22px;width:104px;height:104px;border-radius:50%;border:4px solid #fff8;background:radial-gradient(circle at 35% 30%,#ffd54f,#ff6f00);color:#3b1500;font:800 20px/1.1 inherit;box-shadow:0 6px 22px #0008;cursor:pointer}
+#pull:active{transform:scale(.92)}
+#pb{position:absolute;left:50%;bottom:140px;transform:translateX(-50%);width:min(320px,70vw);text-align:center;display:none;font-size:14px;font-weight:700}
+#bar{height:12px;border-radius:8px;background:#0007;margin-top:4px;overflow:hidden;border:1px solid #fff5}
+#fill{height:100%;width:0;background:linear-gradient(90deg,#69f0ae,#ffeb3b,#ff5252)}
+#hint{position:absolute;left:14px;bottom:30px;font-size:13px;opacity:.85;max-width:55vw}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,8,20,.72);text-align:center;padding:24px;gap:12px}
+#ov h1{margin:0;font-size:38px}
+#ov p{margin:0;max-width:340px;line-height:1.55;font-size:16px}
+#go{font:800 20px inherit;padding:14px 38px;border-radius:30px;border:0;background:linear-gradient(135deg,#ffd54f,#ff6f00);color:#3b1500;cursor:pointer}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><span class="chip" id="sc">⭐ 0</span><span class="chip" id="lv">❤️❤️❤️ · Level 1</span><button class="chip" id="loc"></button></div>
+<div id="pb"><div id="pl"></div><div id="bar"><div id="fill"></div></div></div>
+<div id="hint">👆 Drag to fly your kite<br>Strings crossed? Tap PULL fast!</div>
+<button id="pull">PULL!<br>🪢</button>
+<div id="ov"><h1>🪁 Basant Kite Fight</h1><p id="ot">Fly your patang above Lahore, Karachi and Islamabad. Drag your finger to steer. When your dor crosses a rival's, it's a <b>pecha</b> — tap <b>PULL</b> fast to cut their kite.<br>Bo Kata! 🎉</p><button id="go">Start flying 🪁</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),R=Math.random,$=id=>document.getElementById(id);
+let W,H,D=Math.min(devicePixelRatio||1,2),S=1,T=0,bg=document.createElement('canvas');
+const LOC=[
+{n:'Lahore Old City 🕌',sky:['#ff9a5a','#ffcf7a','#ffe9b8'],sil:'#6b3a2a',st:'dome',sun:'☀️',amb:'🕊️',w:14},
+{n:'Karachi Seaview 🌊',sky:['#2e9cff','#8fd3ff','#ffd9a0'],sil:'#35566e',st:'flat',sun:'🌅',amb:'🦅',w:28},
+{n:'Islamabad Margalla 🏔️',sky:['#4aa3df','#9fd6f2','#e6f6ff'],sil:'#1f4d3a',st:'spire',sun:'☀️',amb:'☁️',w:16},
+{n:'Basant Night, Lahore 🎆',sky:['#050a24','#16204f','#3a2a6a'],sil:'#0a0c1a',st:'dome',sun:'🌙',amb:'⭐',w:10,night:1}];
+const K=[
+{c:['#01411C','#ffffff'],sh:0,e:'☪️',h:1,n:'Green Gudda'},{c:['#01411C','#ffffff','#01411C'],sh:1,e:'⭐',n:'Flag Patang'},
+{c:['#e53935','#fdd835'],sh:0,e:'🔥',n:'Fire Gudda'},{c:['#7e57c2','#ffee58'],sh:1,e:'🌙',h:1,n:'Moon Patang'},
+{c:['#00bcd4','#ff4081'],sh:2,e:'🦚',n:'Peacock Pari'},{c:['#212121','#ff1744'],sh:0,e:'💀',h:1,n:'Black Gudda'},
+{c:['#ff4081','#ffffff'],sh:2,e:'🌹',n:'Rose Pari'},{c:['#1e88e5','#ffffff'],sh:1,e:'🕊️',n:'Sky Patang'},
+{c:['#ff6f00','#4a148c'],sh:0,e:'🦋',h:1,n:'Basant Gudda'},{c:['#ffeb3b','#ffeb3b','#ff9800'],sh:1,e:'🌼',n:'Basant Yellow'}];
+const DOR=[{n:'Cotton Dor 🧵',c:'#f5f5f5',w:1,t:0},{n:'Red Dor 🔴',c:'#ff5252',w:1.6,t:2},{n:'Sparkle Manjha ✨',c:'#7df9ff',w:2,t:4},{n:'Golden Dor 🌟',c:'#ffd54f',w:2.6,t:6}];
+const HAPPY=['🎉','🔥','💥','😎','✨','🥳','🪁','🌟','👏','💫','🏆'],SAD=['💔','😭','😵','🥀','😢'];
+let loc=0,score=0,lives=3,level=1,cuts=0,combo=0,playing=false,flash=0,shake=0,spawnT=0,fw=0;
+let En=[],Fall=[],Pa=[],Ri=[],Am=[],pench=null;
+const P={x:0,y:0,tx:0,ty:0,dead:0,k:{c:['#ffd700','#ff1744'],sh:0,e:'👑'},rot:0};
+
+function resize(){const r=document.body.getBoundingClientRect();W=r.width;H=r.height;S=Math.max(.9,Math.min(1.3,Math.min(W,H)/380));
+ for(const c of [cv]){c.width=W*D;c.height=H*D}buildBG();if(!P.tx){P.x=P.tx=W/2;P.y=P.ty=H*.4}}
+function buildBG(){const L=LOC[loc];bg.width=W*D;bg.height=H*D;const b=bg.getContext('2d');b.scale(D,D);
+ const g=b.createLinearGradient(0,0,0,H);L.sky.forEach((c,i)=>g.addColorStop(i/2,c));b.fillStyle=g;b.fillRect(0,0,W,H);
+ let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ if(L.night){b.fillStyle='#fff';for(let i=0;i<50;i++)b.fillRect(rnd()*W,rnd()*H*.6,1.5,1.5)}
+ b.font='48px serif';b.textAlign='center';b.fillText(L.sun,W*.8,H*.14);
+ let px=-10;while(px<W){const w=36+rnd()*50,h=H*.07+rnd()*H*.12,y=H-h;b.fillStyle=L.sil;b.fillRect(px,y,w,h);
+  if(L.st=='dome'){b.beginPath();b.arc(px+w/2,y,w*.38,Math.PI,0);b.fill();b.fillRect(px+w/2-1,y-w*.38-12,2,12)}
+  else if(L.st=='spire'){b.beginPath();b.moveTo(px+w*.2,y);b.lineTo(px+w/2,y-w*.9);b.lineTo(px+w*.8,y);b.fill()}
+  else b.fillRect(px+w*.2,y-10,w*.25,10);
+  if(L.night){b.fillStyle='#ffd27a';for(let i=0;i<3;i++)b.fillRect(px+6+rnd()*(w-12),y+8+rnd()*(h-16),3,4)}
+  px+=w+rnd()*6}
+ Am=[];for(let i=0;i<7;i++)Am.push({x:R()*W,y:H*.08+R()*H*.4,v:(8+R()*14)*(L.night?0:1),ph:R()*6})}
+function hud(){$('sc').textContent='⭐ '+score+(combo>1?' 🔥x'+combo:'');$('lv').textContent='❤️'.repeat(Math.max(0,lives))+' · Level '+level;$('loc').textContent='📍 '+LOC[loc].n+' ▸'}
+
+function spawn(){const dr=Math.min(3,Math.floor(R()*(1+level*.7)));
+ En.push({k:K[R()*K.length|0],dor:DOR[dr],bx:W*.12+R()*W*.76,by:H*.12+R()*H*.42,am:20+R()*40,sp:.5+R()*.7,ph:R()*6,ax:R()*W,a:0,x:0,y:0,rot:0,pts:[]})}
+function pts(ax,ay,px,py,wob){const a=[];for(let i=0;i<=10;i++){const t=i/10,s=Math.sin(t*Math.PI);a.push([ax+(px-ax)*t+s*wob,ay+(py-ay)*t+s*28])}return a}
+function seg(a,b,c,d){const s=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return (s(a,b,c)>0)!=(s(a,b,d)>0)&&(s(c,d,a)>0)!=(s(c,d,b)>0)}
+function cross(A,B){for(let i=0;i<A.length-1;i++)for(let j=0;j<B.length-1;j++)if(seg(A[i],A[i+1],B[j],B[j+1]))return 1;return 0}
+
+function burst(px,py,list,n,sz){for(let i=0;i<n;i++){const a=R()*6.28,v=80+R()*240;Pa.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,g:320,life:1.1+R()*.6,max:1.5,e:list[R()*list.length|0],s:(sz||20)+R()*14})}}
+function txt(s,px,py,sz,c){Pa.push({x:px,y:py,vx:0,vy:-45,g:0,life:1.4,max:1.4,e:s,s:sz,c,t:1})}
+function aura(px,py,c){Ri.push({x:px,y:py,r:5,c,life:.8,m:.8});Ri.push({x:px,y:py,r:-30,c:'#ffffff',life:.8,m:.8})}
+function cut(e){En=En.filter(q=>q!==e);Fall.push({k:e.k,x:e.x,y:e.y,rot:e.rot,vx:(R()-.5)*120,vy:-70,vr:R()*4-2});
+ combo++;score+=(10+e.dor.t*5)*combo;cuts++;aura(e.x,e.y,e.k.c[0]);burst(e.x,e.y,HAPPY,18);
+ txt('Bo Kata! 🎉',e.x,e.y-30,Math.round(30*S),'#fff');if(combo>1)txt('Combo x'+combo+' 🔥',e.x,e.y+20,22,'#ffd54f');
+ flash=.5;shake=10;pench=null;
+ if(cuts%5==0){level++;txt('Level '+level+' 🚀',W/2,H*.3,34,'#69f0ae')}hud()}
+function lose(){const e=pench&&pench.e;pench=null;lives--;combo=0;Fall.push({k:P.k,x:P.x,y:P.y,rot:P.rot,vx:(R()-.5)*100,vy:-40,vr:R()*3-1.5});
+ burst(P.x,P.y,SAD,12);txt('You got cut! 😭',P.x,P.y-30,30,'#ff8a80');if(e)txt('😈 Bo Kata!',e.x,e.y-34,22,'#ff5252');
+ P.dead=1.3;shake=12;hud();
+ if(lives<=0){playing=false;setTimeout(()=>{$('ot').innerHTML='Game over! 😵<br>Your score: <b>⭐ '+score+'</b> · Level '+level;$('go').textContent='Play again 🪁';$('ov').style.display='flex'},1100)}}
+function pull(){if(!playing||!pench)return;pench.p++;Pa.push({x:(P.x+pench.e.x)/2,y:(P.y+pench.e.y)/2,vx:(R()-.5)*200,vy:-120,g:200,life:.5,max:.5,e:R()<.5?'⚡':'✨',s:22});if(pench.p>=pench.need)cut(pench.e)}
+
+function update(dt){T+=dt;const L=LOC[loc];
+ if(shake>0)shake=Math.max(0,shake-dt*30);if(flash>0)flash-=dt;
+ if(P.dead>0){P.dead-=dt}else{P.x+=(P.tx-P.x)*Math.min(1,dt*6);P.y+=(P.ty-P.y)*Math.min(1,dt*6);P.rot=Math.max(-.5,Math.min(.5,(P.tx-P.x)*.004))+Math.sin(T*3)*.06}
+ spawnT-=dt;if(En.length<Math.min(2+level,6)&&spawnT<=0){spawn();spawnT=1.2}
+ for(const e of En){e.a=Math.min(1,e.a+dt*.7);if(pench&&pench.e===e){e.bx+=(P.x-e.bx)*dt*.5}
+  e.x=e.bx+Math.sin(T*e.sp+e.ph)*e.am;e.y=e.by+Math.cos(T*e.sp*.8+e.ph)*e.am*.5;e.rot=Math.cos(T*e.sp+e.ph)*.25;e.pts=pts(e.ax,H+10,e.x,e.y,Math.sin(T+e.ph)*14+L.w*.3)}
+ P.pts=pts(W/2,H+10,P.x,P.y,Math.sin(T*1.3)*14+L.w*.3);
+ if(playing&&!P.dead){
+  if(!pench){for(const e of En)if(e.a>.8&&cross(P.pts,e.pts)){pench={e,t:0,p:0,need:5+e.dor.t};txt('Pecha! Pull! ⚡',W/2,H*.25,28,'#ffeb3b');break}}
+  else{pench.t+=dt;pench.p=Math.max(0,pench.p-dt*1.3);if(pench.t>3.6)lose()}}
+ $('pb').style.display=pench?'block':'none';
+ if(pench){$('pl').textContent='vs '+pench.e.k.n+' · '+pench.e.dor.n;$('fill').style.width=Math.min(100,pench.p/pench.need*100)+'%'}
+ for(const f of Fall){f.vy+=220*dt;f.x+=f.vx*dt+L.w*dt;f.y+=f.vy*dt;f.rot+=f.vr*dt}Fall=Fall.filter(f=>f.y<H+90);
+ for(const p of Pa){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;p.life-=dt}Pa=Pa.filter(p=>p.life>0);
+ for(const r of Ri){r.r+=300*dt;r.life-=dt}Ri=Ri.filter(r=>r.life>0);
+ for(const a of Am){a.x+=a.v*dt;if(a.x>W+30)a.x=-30}
+ if(loc==3){fw-=dt;if(fw<=0){fw=.8+R()*1.2;const fx=W*.1+R()*W*.8,fy=H*.08+R()*H*.3,h=R()*360;
+  for(let i=0;i<28;i++){const a=i/28*6.28,v=90+R()*40;Pa.push({x:fx,y:fy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:60,life:1.2,max:1.2,e:'✦',s:16,c:`hsl(${h+R()*40},100%,65%)`})}}}}
+
+function kite(k,px,py,rot,s,glow,al){x.save();x.globalAlpha=al==null?1:al;x.translate(px,py);x.rotate(rot);x.scale(s,s);
+ x.strokeStyle=k.c[0];x.lineWidth=2;x.beginPath();x.moveTo(0,28);for(let i=1;i<=12;i++)x.lineTo(Math.sin(i*.9+T*5)*6,28+i*5);x.stroke();
+ if(glow){x.shadowColor=glow;x.shadowBlur=20}
+ x.beginPath();
+ if(k.sh==0){x.moveTo(0,-30);x.lineTo(22,-4);x.lineTo(0,30);x.lineTo(-22,-4)}
+ else if(k.sh==1){x.moveTo(0,-26);x.lineTo(26,-8);x.lineTo(16,28);x.lineTo(-16,28);x.lineTo(-26,-8)}
+ else x.ellipse(0,0,20,28,0,0,7);
+ x.closePath();const n=k.c.length,g=k.h?x.createLinearGradient(-26,0,26,0):x.createLinearGradient(0,-30,0,30);
+ k.c.forEach((c,i)=>{g.addColorStop(i/n,c);g.addColorStop((i+1)/n-.001,c)});
+ x.fillStyle=g;x.fill();x.shadowBlur=0;x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=1.5;x.stroke();
+ x.beginPath();x.moveTo(0,-28);x.lineTo(0,28);x.moveTo(-22,-4);x.lineTo(22,-4);x.stroke();
+ x.font='18px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(k.e,0,2);x.restore()}
+function str(a,c,w,glow,al){x.save();x.globalAlpha=al==null?1:al;x.strokeStyle=c;x.lineWidth=w;if(glow){x.shadowColor=c;x.shadowBlur=8}
+ x.beginPath();a.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.restore()}
+
+function draw(){x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,H);x.save();if(shake>0)x.translate((R()-.5)*shake,(R()-.5)*shake);
+ x.drawImage(bg,0,0,W,H);
+ x.textAlign='center';x.textBaseline='middle';
+ for(const a of Am){x.globalAlpha=LOC[loc].night?.4+.6*Math.abs(Math.sin(T*2+a.ph)):.85;x.font='26px serif';x.fillText(LOC[loc].amb,a.x,a.y+Math.sin(T*2+a.ph)*6)}x.globalAlpha=1;
+ for(const e of En)if(e.pts.length)str(e.pts,e.dor.c,e.dor.w,e.dor.t>=4,e.a);
+ if(!P.dead)str(P.pts,'#fff',2.4,true);
+ for(const e of En)kite(e.k,e.x,e.y,e.rot,S,pench&&pench.e===e?'#ffeb3b':null,e.a);
+ if(!P.dead)kite(P.k,P.x,P.y,P.rot,S*1.08,'#ffd700');
+ for(const f of Fall)kite(f.k,f.x,f.y,f.rot,S);
+ if(pench&&!P.dead){const mx=(P.x+pench.e.x)/2,my=(P.y+pench.e.y)/2;x.font=(34+Math.sin(T*25)*6)+'px serif';x.fillText('💥',mx,my);}
+ for(const r of Ri){x.globalAlpha=Math.max(0,r.life/r.m)*.8;if(r.r<=1)continue;const g=x.createRadialGradient(r.x,r.y,r.r*.4,r.x,r.y,r.r);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.75,r.c);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(r.x,r.y,r.r,0,7);x.fill()}
+ for(const p of Pa){x.globalAlpha=Math.min(1,p.life/p.max*1.6);x.font=(p.t?'800 ':'')+p.s+'px system-ui,serif';if(p.c){x.fillStyle=p.c;x.shadowColor=p.c;x.shadowBlur=p.t?6:0}x.fillText(p.e,p.x,p.y);x.shadowBlur=0}
+ x.globalAlpha=1;x.restore();
+ if(flash>0){x.fillStyle='rgba(255,255,255,'+flash*.5+')';x.fillRect(0,0,W,H)}}
+
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}
+function setT(e){const r=cv.getBoundingClientRect();P.tx=Math.max(20,Math.min(W-20,e.clientX-r.left));P.ty=Math.max(H*.08,Math.min(H*.78,e.clientY-r.top))}
+cv.addEventListener('pointermove',setT);
+cv.addEventListener('pointerdown',e=>{setT(e);pull()});
+$('pull').addEventListener('pointerdown',e=>{e.preventDefault();pull()});
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();pull()}});
+$('loc').addEventListener('click',()=>{loc=(loc+1)%LOC.length;buildBG();hud();txt('📍 '+LOC[loc].n,W/2,H*.2,26,'#fff')});
+$('go').addEventListener('click',()=>{score=0;lives=3;level=1;cuts=0;combo=0;En=[];Fall=[];Pa=[];Ri=[];pench=null;P.dead=0;spawnT=0;playing=true;$('ov').style.display='none';$('hint').style.display='none';hud()});
+addEventListener('resize',resize);
+resize();hud();for(let i=0;i<3;i++){spawn();En[i].a=1}requestAnimationFrame(loop);
+</script></body></html>
